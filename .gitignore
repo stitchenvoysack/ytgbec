@@ -1,0 +1,72 @@
+# 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Production build artifacts
+dist/
+build/
+out/
+# Bundle paczki MCP (npm run mcp:build)
+mcp/dist/
+# Pamięć podręczna `wrangler dev` (workers/*)
+.wrangler/
+
+# Environment variables & secrets
+.env*
+!.env.example
+
+# IDE & Editor configs
+.vscode/
+.idea/
+*.swp
+*.swo
+.claude/
+CLAUDE.md
+
+# Operating System files
+.DS_Store
+Thumbs.db
+
+# Logs & temp files
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.zip
+*.tar.gz
+
+# Testing & Coverage
+coverage/
+
+# Studio internal artifacts
+.aistudio/
+
+# Dane generowane przez scripts/fetch-public-data.mjs (katalog utrzymuje .gitkeep)
+public/data/feeds/*.json
+
+# Notatki robocze (plan, wnioski) — tylko lokalnie
+tasks/
+
+# Wtyczki wykresu (src/charts/pro/chart/plugins.ts) — tylko lokalnie
+src/plugins/
+
+# Lokalne narzędzia asystenta i notatki sesji
+.remember/
+.superpowers/
+docs/superpowers/
+
+# Lokalny stan skanera (adresy portfeli) i prawdziwa konfiguracja — nigdy do repozytorium
+.scanner/
+backend/deploy/scanner.env
+
+# Wyniki pomiaru układu (npm run ui:check)
+ui-check/
+
+# Lokalne sekrety wrangler dev (workers/*)
+.dev.vars
+
+# Badania: pobrane dane i środowisko Pythona
+scripts/research/**/.cache/
+__pycache__/

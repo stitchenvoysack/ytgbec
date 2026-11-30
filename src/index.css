@@ -1,0 +1,708 @@
+@import "tailwindcss";
+@import "./views/session/chartChrome.css";
+
+/* Przy profilu, mobilnej taśmie i drabince Order Flow Załoga jest dostępna z paska aplikacji. */
+body:has([data-smc-range-profile], [data-hip3-mobile], [data-order-flow]) [data-dok-launcher] {
+  visibility: hidden;
+}
+body:has([data-smc-range-profile], [data-hip3-mobile], [data-order-flow]) [data-dok]:not(:has([data-wyspa-flash])) {
+  pointer-events: none;
+}
+
+/* Tokeny projektu (v2) — opis i zasady w docs/STYLEGUIDE.md */
+@theme {
+  /* Motyw ciemny „Chronograf” (grafit) jako domyślny; jasny („papier”) i zasięg ciemny niżej, w [data-theme] */
+  --color-page: #0c0d0f;
+  --color-surface-1: #131518;
+  --color-surface-2: #1a1d21;
+  --color-surface-3: #22262b;
+  --color-line: #24282e;
+  --color-line-strong: #343a42;
+  --color-ink-1: #edeef0;
+  --color-ink-2: #a9aeb6;
+  --color-ink-3: #8c929a;
+  /* Akcent: „lume” (teraz, fokus, wybór); nigdy kupno ani sprzedaż */
+  --color-accent: #cfea5b;
+  --color-lume: #cfea5b;
+  --color-buy: #3280dd;
+  --color-sell: #ca3829;
+  --color-buy-ink: #82bcfc;
+  --color-sell-ink: #f68771;
+  --color-level: #e0a045;
+  --color-zone: #9085e9;
+  --color-good: #0ca30c;
+  --color-warn: #fab219;
+  --color-critical: #ef6158;
+  /* Symulacja (znak SIM) */
+  --color-sim: #e9b04f;
+  --color-series-1: #3987e5;
+  --color-series-2: #d95926;
+  --color-series-3: #199e70;
+  --color-series-4: #c98500;
+  --color-series-5: #d55181;
+  --color-series-6: #008300;
+  --color-series-7: #9085e9;
+  --color-series-8: #e66767;
+
+  /* Kot Schrödi po dowodzie kierunku: własne kolory superpozycji (lawenda = wyżej, piasek = niżej), celowo inne niż
+     kupno (niebieskie) i sprzedaż (pomarańczowo-czerwona), żeby rysunek nie wyglądał jak strona rynku */
+  --color-cat-up: #b8a9f0;
+  --color-cat-down: #d9c08a;
+
+  /* Kohorty uczestników (tożsamość, nie kierunek): kolejność stała, kolor idzie za bytem */
+  --color-cohort-mm: #059583;
+  --color-cohort-informed: #b18e15;
+  --color-cohort-whale: #a878db;
+  --color-cohort-rest: #7a889c;
+
+  /* Wykres orderflow (zakładka Wykresy), paleta „Głębia” — te same wartości w src/charts/pro/chart/theme.ts */
+  --color-of-bg: #0f1114;
+  --color-of-buy: #3280dd;
+  --color-of-sell: #ca3829;
+  --color-of-buy-ink: #82bcfc;
+  --color-of-sell-ink: #f68771;
+  --color-of-imb-buy: #a2cfff;
+  --color-of-imb-sell: #ffa28a;
+  --color-of-poc: #f1c45e;
+  --color-of-vol: #4a4f57;
+  --color-of-vwap: #e2e9f0;
+  --color-of-svwap: #c1b3f2;
+  --color-of-heat-1: #647386;
+  --color-of-heat-2: #b4c6db;
+  --color-of-heat-3: #eff6fd;
+  /* Poziomy mapy z bloga (turkus z palety kategorii, na wykresie ceny tylko tutaj) */
+  --color-of-blog: #059583;
+  /* Initial balance sesji (zieleń spoza kolorów stron, VWAP, POC i poziomów) */
+  --color-of-ib: #56db8f;
+
+  --font-display: 'Bricolage Grotesque', 'Bricolage Fallback', system-ui, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', 'Plus Jakarta Fallback', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', 'JetBrains Mono Fallback', ui-monospace, monospace;
+
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-quint: cubic-bezier(0.64, 0, 0.78, 0);
+  --ease-in-out-quint: cubic-bezier(0.83, 0, 0.17, 1);
+}
+
+/*
+ * Motywy. Tokeny semantyczne (tło, powierzchnie, linie, tusz, akcent, stany) zmieniają się z [data-theme] na <html>.
+ * Paleta wykresu (of-*), serie, kohorty i kot są wspólne: obszar wykresu ma zawsze ciemne tło, a jego kontener
+ * nosi data-theme="dark", więc legenda i panele przepływu nad wykresem zostają ciemne także w motywie jasnym.
+ * Każda para tekst/tło spełnia WCAG AA (≥ 4,5:1).
+ */
+[data-theme='dark'] {
+  color-scheme: dark;
+  --color-page: #0c0d0f;
+  --color-surface-1: #131518;
+  --color-surface-2: #1a1d21;
+  --color-surface-3: #22262b;
+  --color-line: #24282e;
+  --color-line-strong: #343a42;
+  --color-ink-1: #edeef0;
+  --color-ink-2: #a9aeb6;
+  --color-ink-3: #8c929a;
+  --color-accent: #cfea5b;
+  --color-lume: #cfea5b;
+  --color-buy-ink: #82bcfc;
+  --color-sell-ink: #f68771;
+  --color-level: #e0a045;
+  --color-zone: #9085e9;
+  --color-good: #0ca30c;
+  --color-warn: #fab219;
+  --color-critical: #ef6158;
+  --color-sim: #e9b04f;
+  /* Płótno wykresu „Głębia” (jawnie w zasięgu ciemnym: zasięg ciemny w motywie Opal nie bierze wartości papieru) */
+  --color-of-bg: #0f1114;
+  --color-of-buy-ink: #82bcfc;
+  --color-of-sell-ink: #f68771;
+  --color-of-imb-buy: #a2cfff;
+  --color-of-imb-sell: #ffa28a;
+  --color-of-poc: #f1c45e;
+  --color-of-vol: #4a4f57;
+  --color-of-vwap: #e2e9f0;
+  --color-of-svwap: #c1b3f2;
+  --color-of-heat-1: #647386;
+  --color-of-heat-2: #b4c6db;
+  --color-of-heat-3: #eff6fd;
+  --color-of-ib: #56db8f;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --color-page: #f1efe9;
+  --color-surface-1: #faf9f5;
+  --color-surface-2: #ffffff;
+  --color-surface-3: #ece9e2;
+  --color-line: #dad6cc;
+  --color-line-strong: #beb9ad;
+  --color-ink-1: #111315;
+  --color-ink-2: #474c54;
+  --color-ink-3: #60666f;
+  /* Na papierze akcent jest ciemną oliwką (tekst, obrys, fokus); limonka zostaje dla znaku „teraz” */
+  --color-accent: #3a4500;
+  --color-lume: #c8e64a;
+  --color-buy-ink: #1d5fb0;
+  --color-sell-ink: #a93225;
+  --color-level: #8a5a00;
+  --color-zone: #5b4fc9;
+  --color-good: #1d6b1d;
+  --color-warn: #8a5a00;
+  --color-critical: #b42318;
+  --color-sim: #7a4f00;
+  /* Płótno wykresu „Papier” (decyzja Rafała 23.11.2026): te same wartości co paleta PAPIER w charts/pro/chart/theme.ts */
+  --color-of-bg: #fbfbfd;
+  --color-of-buy-ink: #1d5fb0;
+  --color-of-sell-ink: #a93225;
+  --color-of-imb-buy: #1d5fb0;
+  --color-of-imb-sell: #a93225;
+  --color-of-poc: #b8860b;
+  --color-of-vol: #b9bec7;
+  --color-of-vwap: #2a2f38;
+  --color-of-svwap: #6b55c9;
+  --color-of-heat-1: #9aa5b6;
+  --color-of-heat-2: #3e4a5c;
+  --color-of-heat-3: #121722;
+  --color-of-ib: #1e9e57;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  /* Zasięg motywu (np. karta wykresu w motywie jasnym) dziedziczy też kolor tekstu swojego motywu */
+  [data-theme] {
+    color: var(--color-ink-1);
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-page);
+    color: var(--color-ink-1);
+    letter-spacing: 0.01em;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+
+  .font-mono, .tabular-nums {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Widoczny fokus klawiatury w całej aplikacji */
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Błysk zmiany wartości (≤ 160 ms, bez ruchu) */
+@keyframes hq-flash-up {
+  from { background-color: color-mix(in oklab, var(--color-buy) 28%, transparent); }
+  to { background-color: transparent; }
+}
+@keyframes hq-flash-down {
+  from { background-color: color-mix(in oklab, var(--color-sell) 28%, transparent); }
+  to { background-color: transparent; }
+}
+.hq-flash-up { animation: hq-flash-up 160ms var(--ease-out-quint); }
+.hq-flash-down { animation: hq-flash-down 160ms var(--ease-out-quint); }
+
+/* Szuflada DOM i taśmy (W sesji, 640–1279 px): wjeżdża nad wykres z prawej */
+@keyframes hq-drawer-in {
+  from { transform: translateX(100%); }
+  to { transform: none; }
+}
+.hq-drawer-in { animation: hq-drawer-in 200ms var(--ease-out-quint); }
+
+/* Schrödi: oddech kota (we śnie wolniejszy) i unoszące się „z” */
+@keyframes hq-cat-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.035); }
+}
+@keyframes hq-cat-zzz {
+  0% { opacity: 0; transform: translate(0, 4px); }
+  40% { opacity: 1; }
+  100% { opacity: 0; transform: translate(4px, -6px); }
+}
+.hq-cat-breathe { transform-origin: 50% 80%; animation: hq-cat-breathe 3.2s ease-in-out infinite; }
+.hq-cat-sleep { transform-origin: 50% 80%; animation: hq-cat-breathe 5.5s ease-in-out infinite; }
+.hq-cat-zzz { animation: hq-cat-zzz 2.4s ease-out infinite; }
+/* Schrödi: mruganie, uszy, ogon, rozglądanie się, wąsy, drganie superpozycji i podskok przy nowej prognozie */
+@keyframes hq-cat-blink {
+  0%, 93%, 100% { transform: scaleY(1); }
+  95.5% { transform: scaleY(0.1); }
+}
+@keyframes hq-cat-ear-l {
+  0%, 84%, 100% { transform: rotate(0deg); }
+  86% { transform: rotate(-14deg); }
+  89% { transform: rotate(0deg); }
+  91% { transform: rotate(-9deg); }
+  94% { transform: rotate(0deg); }
+}
+@keyframes hq-cat-ear-r {
+  0%, 88%, 100% { transform: rotate(0deg); }
+  90.5% { transform: rotate(14deg); }
+  94% { transform: rotate(0deg); }
+}
+@keyframes hq-cat-tail {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(9deg); }
+}
+@keyframes hq-cat-look {
+  0%, 38%, 100% { transform: translateX(0); }
+  44%, 58% { transform: translateX(1.3px); }
+  64%, 78% { transform: translateX(-1.1px); }
+  84% { transform: translateX(0); }
+}
+@keyframes hq-cat-whisk {
+  0%, 90%, 100% { transform: translateY(0); }
+  93% { transform: translateY(-0.8px); }
+  96% { transform: translateY(0.4px); }
+}
+@keyframes hq-cat-q {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(var(--q, 0px)); }
+  75% { transform: translateX(calc(var(--q, 0px) * -1)); }
+}
+@keyframes hq-cat-hop {
+  0%, 100% { transform: translateY(0); }
+  28% { transform: translateY(-6px); }
+  52% { transform: translateY(0); }
+  68% { transform: translateY(-2.5px); }
+  84% { transform: translateY(0); }
+}
+@keyframes hq-cat-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.8); }
+}
+.hq-cat-blink { transform-box: fill-box; transform-origin: center; animation: hq-cat-blink 4.7s ease-in-out infinite; }
+.hq-cat-ear-l { transform-box: fill-box; transform-origin: 60% 88%; animation: hq-cat-ear-l 7.3s ease-in-out infinite; }
+.hq-cat-ear-r { transform-box: fill-box; transform-origin: 40% 88%; animation: hq-cat-ear-r 9.1s ease-in-out infinite 1.7s; }
+.hq-cat-tail { transform-box: fill-box; transform-origin: 0% 100%; animation: hq-cat-tail 2.8s ease-in-out infinite; }
+.hq-cat-tail.hq-cat-slow { animation-duration: 6.5s; }
+.hq-cat-look { animation: hq-cat-look 8.3s ease-in-out infinite; }
+.hq-cat-whisk { animation: hq-cat-whisk 5.9s ease-in-out infinite 0.8s; }
+.hq-cat-q { animation: hq-cat-q 1.6s ease-in-out infinite; }
+.hq-cat-q-rev { animation-direction: reverse; }
+.hq-cat-hop { animation: hq-cat-hop 0.9s ease-out 1; }
+.hq-cat-drop, .hq-cat-spark { transform-box: fill-box; transform-origin: center; animation: hq-cat-pulse 1.4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 120ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* Kot stoi nieruchomo (1 ms w pętli migotałby mruganiem) */
+  [class*='hq-cat-'] { animation: none !important; }
+}
+
+/* Bezpieczne strefy (notch) dla PWA na telefonie */
+.pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+
+/* Subtelne paski przewijania dla gęstych tabel */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.6);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(71, 85, 105, 0.5);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.8);
+}
+
+/* Cień przy krawędzi przewijanej w bok tabeli, dopóki z tej strony są jeszcze kolumny (zakrywacze przewijają się z treścią);
+   liniowy, nie radialny — przy wysokiej tabeli radialny rozmywał się do zera. Bez skrótu `background`, żeby kolor tła
+   z klasy elementu został; --cue-bg = kolor pod zakrywaczami, gdy tło elementu nie jest surface-1 */
+.hq-scroll-cue {
+  background-image:
+    linear-gradient(to right, var(--cue-bg, var(--color-surface-1)) 40%, transparent),
+    linear-gradient(to left, var(--cue-bg, var(--color-surface-1)) 40%, transparent),
+    linear-gradient(to right, color-mix(in oklab, var(--color-ink-2) 35%, transparent), transparent),
+    linear-gradient(to left, color-mix(in oklab, var(--color-ink-2) 35%, transparent), transparent);
+  background-position: left, right, left, right;
+  background-size: 28px 100%, 28px 100%, 12px 100%, 12px 100%;
+  background-repeat: no-repeat;
+  background-attachment: local, local, scroll, scroll;
+}
+
+/* Rząd przewijany w bok z elementami o własnym tle (pasek narzędzi wykresu na telefonie, liczby nagłówka): krawędź, za
+   którą jest jeszcze treść, wygasa (maska, więc działa także na listach wyboru z tłem); `data-fade` ustawia scrollFadeRef */
+.hq-fade-x[data-fade='right'] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+}
+.hq-fade-x[data-fade='left'] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent);
+}
+.hq-fade-x[data-fade='both'] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+}
+
+/* Tryb skupienia i telefon poziomo: karta wykresu jest „fixed” względem okna, więc widok nie może mieć przekształcenia
+   (animacja przejścia zostawia transform, który byłby jej blokiem odniesienia) */
+html[data-hq-focus] [data-view-root] {
+  transform: none !important;
+  filter: none !important;
+  will-change: auto !important;
+}
+/* Poza wykresem zostaje tylko dolne menu (w trybie skupienia); poziomo sam wykres */
+html[data-hq-focus] [data-app-header],
+html[data-hq-focus='landscape'] [data-app-nav] {
+  visibility: hidden;
+}
+
+/* Start („Chronograf”): krój wystawowy, litery puste dla faz dnia, które nie trwają, papier z siatką 12 kolumn */
+.display {
+  font-family: var(--font-display);
+  font-stretch: 80%;
+  letter-spacing: -0.022em;
+}
+/* Kontur liter: obrys pod wypełnieniem w kolorze tła (paint-order) chowa wewnętrzne kontury nakładających się
+   ścieżek fontu zmiennego; obrys 2,5 px daje widoczne 1,25 px. */
+.hollow {
+  color: var(--color-page);
+  -webkit-text-stroke: 2.5px var(--color-ink-1);
+  paint-order: stroke fill;
+  letter-spacing: 0;
+}
+.grid-paper {
+  background-image: repeating-linear-gradient(90deg, color-mix(in oklab, var(--color-ink-1) 5%, transparent) 0 1px, transparent 1px calc(100% / 12));
+}
+
+/* Animacja poglądowa przepływu na Starcie (SIM, bez danych): footprint, bąble, ściana zjedzona; pętla 9 s */
+@keyframes hq-cell { 0% { opacity: 0; transform: scaleX(0.35); } 6%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes hq-bubble { 0% { opacity: 0; transform: scale(0); } 7% { opacity: 1; transform: scale(1); } 70% { opacity: 0.85; } 100% { opacity: 0; } }
+@keyframes hq-eat { 0%, 52% { transform: scaleX(1); opacity: 0.9; filter: none; } 56% { transform: scaleX(0.9); filter: brightness(1.7); } 62%, 92% { transform: scaleX(0.62); opacity: 0.9; filter: none; } 100% { transform: scaleX(1); opacity: 0; } }
+@keyframes hq-note-a { 0%, 28% { opacity: 0; transform: translateY(6px); } 34%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes hq-note-b { 0%, 12% { opacity: 0; transform: translateY(6px); } 18%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes hq-note-c { 0%, 60% { opacity: 0; transform: translateY(6px); } 66%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+/* Załoga wyspy (shell/wyspa/Postac.tsx): mruganie, pierścień czasu, podskok przy zdarzeniu i ruch emblematów; każda postać
+   ma własne przesunięcie fazy (--postac-delay), żeby nie mrugały naraz. Przy „ogranicz ruch” postacie stoją. */
+@keyframes postac-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+@keyframes postac-sweep { to { transform: rotate(360deg); } }
+@keyframes postac-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes postac-hop { 0%, 100% { transform: translateY(0); } 20% { transform: translateY(-14%); } 40% { transform: translateY(0); } 55% { transform: translateY(-6%); } 70% { transform: translateY(0); } }
+@keyframes postac-beam { 0%, 100% { opacity: 0.15; transform: rotate(-8deg); } 50% { opacity: 0.55; transform: rotate(8deg); } }
+@keyframes postac-bell { 0%, 70%, 100% { transform: rotate(0); } 76% { transform: rotate(14deg); } 82% { transform: rotate(-12deg); } 88% { transform: rotate(7deg); } 94% { transform: rotate(-4deg); } }
+@keyframes postac-zig { to { stroke-dashoffset: -80; } }
+@keyframes postac-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(1.5px); } }
+@keyframes postac-flicker { 0%, 100% { transform: scale(1); opacity: 1; } 30% { transform: scale(0.9, 1.08); opacity: 0.8; } 60% { transform: scale(1.06, 0.94); opacity: 1; } }
+@keyframes postac-coin { 0%, 80%, 100% { transform: scaleX(1); } 88% { transform: scaleX(0.1); } 94% { transform: scaleX(1); } }
+@keyframes postac-dot { 0%, 60%, 100% { opacity: 0.35; } 30% { opacity: 1; } }
+@keyframes postac-z { 0% { opacity: 0; transform: translate(0, 4px); } 30%, 70% { opacity: 1; } 100% { opacity: 0; transform: translate(4px, -6px); } }
+.postac-blink { animation: postac-blink 5.2s infinite; animation-delay: var(--postac-delay, 0s); }
+.postac-sweep { animation: postac-sweep 6s linear infinite; animation-delay: var(--postac-delay, 0s); }
+.postac-pulse { animation: postac-pulse 0.9s ease-in-out infinite; }
+.postac-hop { animation: postac-hop 0.9s ease-out 3; }
+.postac-beam { transform-origin: 32px 9px; animation: postac-beam 3.6s ease-in-out infinite; animation-delay: var(--postac-delay, 0s); }
+.postac-bell { animation: postac-bell 4.8s ease-in-out infinite; animation-delay: var(--postac-delay, 0s); }
+.postac-zig { stroke-dasharray: 40 40; animation: postac-zig 2.4s linear infinite; }
+.postac-bob { animation: postac-bob 2.8s ease-in-out infinite; animation-delay: var(--postac-delay, 0s); }
+.postac-flicker { animation: postac-flicker 0.7s ease-in-out infinite; }
+.postac-coin { animation: postac-coin 4.4s ease-in-out infinite; animation-delay: var(--postac-delay, 0s); }
+.postac-dot { animation: postac-dot 1.2s ease-in-out infinite; }
+.postac-z { animation: postac-z 2.6s ease-in-out infinite; }
+/* Śpiąca postać: emblemat stoi i gaśnie */
+.postac-sleep-emblem { opacity: 0.6; }
+.postac-still, .postac-still * { animation: none !important; }
+.postac-sleep-emblem * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .postac, .postac * { animation: none !important; }
+}
+
+/* Szklana szyna: unosi się nad stroną, rozmywa poświatę za sobą, aktywna pozycja to szklana pigułka z linią wody */
+.hq-szyna-szklo {
+  border: 1px solid color-mix(in oklab, var(--color-ink-1) 11%, transparent);
+  background:
+    linear-gradient(180deg, color-mix(in oklab, var(--color-ink-1) 7%, transparent), transparent 42%),
+    color-mix(in oklab, var(--color-surface-1) 56%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  backdrop-filter: blur(22px) saturate(1.6);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, white 9%, transparent), 0 30px 80px -34px rgb(0 0 0 / 0.8);
+  scrollbar-width: none;
+}
+.hq-szyna-szklo::-webkit-scrollbar { display: none; }
+.hq-szyna-poswiata {
+  background:
+    radial-gradient(260px 340px at 0% 8%, color-mix(in oklab, #a490d3 26%, transparent), transparent 70%),
+    radial-gradient(220px 260px at 0% 96%, color-mix(in oklab, var(--color-lume) 10%, transparent), transparent 70%);
+}
+.hq-szyna-pigulka {
+  background: color-mix(in oklab, var(--color-ink-1) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-ink-1) 13%, transparent), 0 8px 22px -12px rgb(0 0 0 / 0.7);
+}
+
+/* Zmiana motywu: nowy motyw rozlewa się kołem od przełącznika */
+html.vt-motyw::view-transition-old(root) { animation: none; }
+html.vt-motyw::view-transition-new(root) { animation: vt-kolo 0.75s cubic-bezier(0.83, 0, 0.17, 1) both; }
+@keyframes vt-kolo { from { clip-path: circle(0 at var(--vt-x, 50%) var(--vt-y, 0)); } to { clip-path: circle(150vmax at var(--vt-x, 50%) var(--vt-y, 0)); } }
+
+/* Przewodnik pierwszego kontaktu: szklany wiersz nad wykresem, kolejne wskazówki wjeżdżają z prawej, postęp linią wody */
+.hq-przewodnik {
+  border: 1px solid color-mix(in oklab, var(--color-ink-1) 11%, transparent);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--color-ink-1) 6%, transparent), transparent 60%), color-mix(in oklab, var(--color-surface-2) 70%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, white 8%, transparent);
+}
+.hq-przewodnik-postep { box-shadow: 0 0 10px var(--color-lume); transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+.hq-przewodnik-krok { animation: hq-krok 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes hq-krok { from { opacity: 0; transform: translateX(14px); } }
+@media (prefers-reduced-motion: reduce) { .hq-przewodnik-krok { animation: none; } .hq-przewodnik-postep { transition: none; } }
+[data-motion='reduced'] .hq-przewodnik-krok { animation: none; }
+
+/* Paleta poleceń w szkle: linia wody pod polem wyszukiwania, aktywny wiersz jako szklana pigułka */
+.hq-paleta-szklo {
+  position: relative;
+  border: 1px solid color-mix(in oklab, var(--color-ink-1) 12%, transparent);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--color-ink-1) 6%, transparent), transparent 40%), color-mix(in oklab, var(--color-surface-1) 74%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, white 9%, transparent), 0 40px 120px -30px rgb(0 0 0 / 0.85);
+}
+.hq-paleta-szklo:focus-within > :first-child { box-shadow: inset 0 -2px 0 var(--color-lume); }
+.hq-paleta-aktywna { background: color-mix(in oklab, var(--color-ink-1) 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-ink-1) 12%, transparent); }
+.hq-paleta-aktywna::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--color-lume); box-shadow: 0 0 10px var(--color-lume); }
+
+/* Łączenie: linia wody rysuje się i odpływa; po 15 s luka w linii (jak przerwa w danych) */
+.hq-laczenie path { fill: none; stroke: var(--color-lume); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 400; stroke-dashoffset: 400; filter: drop-shadow(0 0 5px var(--color-lume)); animation: hq-rysuj 1.9s cubic-bezier(0.83, 0, 0.17, 1) infinite; }
+@keyframes hq-rysuj { 0% { stroke-dashoffset: 400; } 55% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -400; } }
+.hq-laczenie-luka path { animation: none; stroke-dasharray: 170 60 170; stroke-dashoffset: 0; stroke: var(--color-warn, #fab219); filter: none; opacity: 0.8; }
+@media (prefers-reduced-motion: reduce) { .hq-laczenie path { animation: none; stroke-dashoffset: 0; opacity: 0.5; } }
+[data-motion='reduced'] .hq-laczenie path { animation: none; stroke-dashoffset: 0; opacity: 0.5; }
+
+/* Szkło łapie światło: krawędź rozjaśnia się pod kursorem (pozycję ustawia ui/swiatloSzkla.ts) */
+.hq-spot::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 3;
+  background: radial-gradient(240px circle at var(--sx, 50%) var(--sy, 50%), color-mix(in oklab, var(--color-lume) 75%, transparent), transparent 62%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  opacity: 0; transition: opacity 0.35s linear;
+}
+.hq-spot:hover::before { opacity: 0.9; }
+/* Poświata za szyną: jaśnieje przy zmianach ceny i wygasa */
+.hq-szyna-poswiata { opacity: calc(0.55 + var(--aktywnosc, 0) * 0.45); transition: opacity 0.6s linear; }
+/* Dotyk: sprężyste wciśnięcie i unoszące się ikony szyny */
+.hq-szyna-szklo :is(a, button), .hq-przewodnik button, .hq-paleta-szklo li { transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.15s linear, color 0.15s linear; }
+.hq-szyna-szklo :is(a, button):active, .hq-przewodnik button:active, .hq-paleta-szklo li:active { transform: scale(0.95); transition-duration: 0.08s; }
+.hq-szyna-szklo a svg { transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.hq-szyna-szklo a:hover svg { transform: translateY(-2px) scale(1.08); }
+@media (prefers-reduced-motion: reduce) {
+  .hq-spot::before { display: none; }
+  .hq-szyna-szklo :is(a, button), .hq-szyna-szklo a svg, .hq-przewodnik button, .hq-paleta-szklo li { transition: none; transform: none !important; }
+}
+[data-motion='reduced'] .hq-szyna-szklo :is(a, button), [data-motion='reduced'] .hq-szyna-szklo a svg { transition: none; transform: none !important; }
+
+/* Połysk: refleks światła przelatuje przez szkło przy pojawieniu się palety i przewodnika */
+.hq-paleta-szklo::after, .hq-przewodnik::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2;
+  background: linear-gradient(115deg, transparent 38%, color-mix(in oklab, white 11%, transparent) 50%, transparent 62%) 150% 0 / 250% 100% no-repeat;
+  animation: hq-sheen 1.15s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
+}
+@keyframes hq-sheen { from { background-position: 150% 0; } to { background-position: -150% 0; } }
+@media (prefers-reduced-motion: reduce) { .hq-paleta-szklo::after, .hq-przewodnik::after { display: none; } }
+[data-motion='reduced'] .hq-paleta-szklo::after, [data-motion='reduced'] .hq-przewodnik::after { display: none; }
+
+/* Zorza i Opal z Przekroju. Zagnieżdżony zakres motywu wykresów zachowuje własne tokeny. */
+html[data-theme='dark'] [data-app-shell] {
+  --color-page: #0b0a12;
+  --color-surface-1: #121019;
+  --color-surface-2: #19162a;
+  --color-surface-3: #231f38;
+  --color-line: #2b2640;
+  --color-line-strong: #403a5c;
+  --color-ink-1: #f0edf7;
+  --color-ink-2: #b9b3cc;
+  --color-ink-3: #9a94b0;
+}
+
+html[data-theme='light'] [data-app-shell] {
+  --color-page: #f2f1f6;
+  --color-surface-1: #fafafc;
+  --color-surface-2: #ffffff;
+  --color-surface-3: #e8e6f0;
+  --color-line: #d8d5e2;
+  --color-line-strong: #b7b2c9;
+  --color-ink-1: #14121b;
+  --color-ink-2: #474359;
+  --color-ink-3: #5a566d;
+}
+
+[data-app-header],
+[data-app-nav] {
+  background: color-mix(in oklab, var(--color-surface-1) 91%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--color-ink-1) 7%, transparent);
+}
+
+[data-app-shell] [data-przekroj-panel]:not([data-app-shell] [data-theme] [data-przekroj-panel]) {
+  border-radius: 16px;
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--color-ink-1) 5%, transparent);
+}
+
+[data-app-shell] [data-przekroj-heading='1']:not([data-app-shell] [data-theme] [data-przekroj-heading]) {
+  border-block-end: 1px solid var(--color-line);
+  padding-block-end: 16px;
+}
+
+[data-app-shell] [data-przekroj-heading='1']:not([data-app-shell] [data-theme] [data-przekroj-heading])::after {
+  content: '';
+  flex: 0 0 44px;
+  height: 2px;
+  position: absolute;
+  inset-block-end: -1px;
+  inset-inline-start: 0;
+  background: var(--color-accent);
+  border-radius: 2px;
+}
+
+[data-app-shell] [data-przekroj-heading='1'] { position: relative; }
+
+/* ---------- Jedna powłoka (23.11.2026): Dziś, przyciski lume, karty szklane, linia wody ---------- */
+/* Lume jako tekst tylko na ciemnym tle; w Opalu ciemna oliwka (kontrast 8,5:1 wobec tła, D9) */
+.text-lume-ink { color: var(--color-lume); }
+html[data-theme='light'] [data-app-shell] .text-lume-ink { color: #3a4500; }
+
+/* Główne działanie: wypełnienie lume pod ciemnym tekstem (oba motywy) */
+.hq-przycisk-lume {
+  background: var(--color-lume);
+  color: #14160a;
+  box-shadow: 0 0 0 1px color-mix(in oklab, #14160a 10%, transparent), 0 10px 30px -12px color-mix(in oklab, var(--color-lume) 70%, transparent);
+  transition: background-color 0.15s linear, box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.hq-przycisk-lume:hover { background: color-mix(in oklab, var(--color-lume) 88%, white); box-shadow: 0 0 0 1px color-mix(in oklab, #14160a 12%, transparent), 0 14px 36px -12px color-mix(in oklab, var(--color-lume) 85%, transparent); }
+.hq-przycisk-lume:active { transform: scale(0.97); transition-duration: 0.08s; }
+.hq-przycisk-lume:focus-visible { outline: 2px solid var(--color-ink-1); outline-offset: 3px; }
+
+/* Karta w szkle (Dziś, rynki): krawędź łapie światło (hq-spot), lekki refleks u góry */
+.hq-karta-dzis {
+  border: 1px solid var(--color-line);
+  background:
+    linear-gradient(180deg, color-mix(in oklab, var(--color-ink-1) 5%, transparent), transparent 38%),
+    var(--color-surface-1);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--color-ink-1) 7%, transparent), 0 24px 60px -40px rgb(0 0 0 / 0.8);
+}
+
+/* Otwarcie Dziś: zorza nad wodą (ten sam język co Przekrój), bez danych w tle */
+.hq-dzis-hero {
+  isolation: isolate;
+  border: 1px solid var(--color-line);
+  background:
+    radial-gradient(70% 90% at 85% 0%, color-mix(in oklab, #7b5cff 22%, transparent), transparent 70%),
+    radial-gradient(60% 70% at 10% 110%, color-mix(in oklab, var(--color-lume) 12%, transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in oklab, var(--color-ink-1) 4%, transparent), transparent 50%),
+    var(--color-surface-1);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--color-ink-1) 8%, transparent), 0 40px 120px -60px rgb(0 0 0 / 0.9);
+}
+html[data-theme='light'] .hq-dzis-hero {
+  background:
+    radial-gradient(70% 90% at 85% 0%, color-mix(in oklab, #7b5cff 14%, transparent), transparent 70%),
+    radial-gradient(60% 70% at 10% 110%, color-mix(in oklab, var(--color-lume) 22%, transparent), transparent 70%),
+    var(--color-surface-2);
+}
+.hq-dzis-hero > * { position: relative; z-index: 1; }
+.hq-dzis-hero > .hq-dzis-woda { position: absolute; z-index: 0; }
+/* Linia wody: cienka świecąca linia z refleksem, który raz przepływa po wejściu */
+.hq-dzis-woda {
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--color-lume) 70%, transparent) 18%, var(--color-lume) 50%, color-mix(in oklab, var(--color-lume) 70%, transparent) 82%, transparent);
+  box-shadow: 0 0 18px 1px color-mix(in oklab, var(--color-lume) 45%, transparent);
+  opacity: 0.55;
+  transform-origin: left center;
+  animation: hq-woda-wplyw 1.4s cubic-bezier(0.83, 0, 0.17, 1) 0.1s both;
+}
+@keyframes hq-woda-wplyw { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .hq-dzis-woda { animation: none; } }
+[data-motion='reduced'] .hq-dzis-woda { animation: none; }
+
+/* Faza „teraz”: karta podświetlona zorzą i linią wody u góry */
+.hq-faza-teraz {
+  background:
+    linear-gradient(180deg, color-mix(in oklab, var(--color-lume) 9%, transparent), transparent 55%),
+    var(--color-surface-1);
+  box-shadow: inset 0 2px 0 var(--color-lume), 0 24px 60px -40px rgb(0 0 0 / 0.8);
+}
+
+/* Grupy szyny: drobny nadtytuł nad pozycjami także w wąskiej szynie */
+.hq-szyna-grupa { font-size: 9px; letter-spacing: 0.16em; }
+
+/* Przełącznik faz na telefonie (Przed · W sesji · Po) nad widokiem */
+.hq-fazy-tel { background: color-mix(in oklab, var(--color-surface-1) 80%, transparent); border: 1px solid var(--color-line); }
+.hq-fazy-tel [aria-current='page'] { background: color-mix(in oklab, var(--color-ink-1) 9%, transparent); box-shadow: inset 0 -2px 0 var(--color-lume); color: var(--color-ink-1); }
+
+/* ---------- Premium (23.11.2026): wejście Dziś, ziarno, refleks, tętno „teraz” i LIVE ---------- */
+/* Wejście ekranu Dziś: sekcje i karty wypływają kolejno (tylko przesunięcie i krycie, bez zmiany układu) */
+@keyframes hq-wejscie { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+[data-dzis-view] > section,
+[data-dzis-view] [role='listitem'],
+[data-dzis-view] [data-dzis-faza] { animation: hq-wejscie 0.62s cubic-bezier(0.22, 1, 0.36, 1) both; }
+[data-dzis-view] > section:nth-child(2) { animation-delay: 0.08s; }
+[data-dzis-view] > section:nth-child(3) { animation-delay: 0.14s; }
+[data-dzis-view] > section:nth-child(4) { animation-delay: 0.2s; }
+[data-dzis-view] [role='listitem']:nth-child(1) { animation-delay: 0.16s; }
+[data-dzis-view] [role='listitem']:nth-child(2) { animation-delay: 0.22s; }
+[data-dzis-view] [role='listitem']:nth-child(3) { animation-delay: 0.28s; }
+[data-dzis-view] li:nth-child(2) > [data-dzis-faza] { animation-delay: 0.06s; }
+[data-dzis-view] li:nth-child(3) > [data-dzis-faza] { animation-delay: 0.12s; }
+
+/* Ziarno filmu na otwarciu Dziś (jak plakaty Przekroju): szum SVG w treści strony, bez pobierania pliku */
+.hq-dzis-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.07;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+html[data-theme='light'] .hq-dzis-hero::after { opacity: 0.05; mix-blend-mode: multiply; }
+
+/* Refleks światła przelatuje przez przycisk lume po najechaniu */
+.hq-przycisk-lume { position: relative; overflow: hidden; isolation: isolate; }
+.hq-przycisk-lume::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 36%, rgb(255 255 255 / 0.55) 50%, transparent 64%) 150% 0 / 250% 100% no-repeat;
+}
+.hq-przycisk-lume:hover::after, .hq-przycisk-lume:focus-visible::after { animation: hq-sheen 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Tarcza doby: znak „teraz” oddycha poświatą lume */
+@keyframes hq-teraz { 0%, 100% { filter: drop-shadow(0 0 2px var(--color-lume)); } 50% { filter: drop-shadow(0 0 9px var(--color-lume)); } }
+[data-dzis-view] svg[role='img'] circle[fill='var(--color-lume)'] { animation: hq-teraz 2.6s ease-in-out infinite; }
+
+/* LIVE w kartach rynków: znak strumienia lekko tętni (stan połączenia, nie liczba) */
+@keyframes hq-tetno { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+[data-dzis-rynek] [data-tone='live'] > span:first-child { animation: hq-tetno 2.4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-dzis-view] > section, [data-dzis-view] [role='listitem'], [data-dzis-view] [data-dzis-faza],
+  .hq-przycisk-lume:hover::after, .hq-przycisk-lume:focus-visible::after,
+  [data-dzis-view] svg[role='img'] circle[fill='var(--color-lume)'],
+  [data-dzis-rynek] [data-tone='live'] > span:first-child { animation: none; }
+}
+[data-motion='reduced'] :is([data-dzis-view] > section, [data-dzis-view] [role='listitem'], [data-dzis-view] [data-dzis-faza], [data-dzis-view] svg[role='img'] circle, [data-dzis-rynek] [data-tone='live'] > span:first-child),
+[data-motion='reduced'] .hq-przycisk-lume::after { animation: none !important; }
+
+/* Oś odległości w „Najbliższych poziomach”: znak ceny w Opalu oliwką (limonka ginie na papierze) */
+html[data-theme='light'] .hq-os-poziomu > span:nth-child(2) { background: var(--color-accent); box-shadow: none; }
+
+/* Przełącznik szyny w nagłówku: kreska lume przy schowanym menu przypomina, gdzie ono wraca */
+.hq-szyna-przelacznik[aria-pressed='false'] { border-color: color-mix(in oklab, var(--color-lume) 60%, var(--color-line)); box-shadow: inset 2px 0 0 var(--color-lume); }

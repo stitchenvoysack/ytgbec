@@ -1,0 +1,22 @@
+<!-- 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh -->
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>HyperQuant · Stanowisko</title>
+    <!-- Stanowisko jest widokiem aplikacji (#stanowisko) w tej samej powłoce co reszta frontendu; stary adres przekierowuje
+         tam z zachowaniem języka. Bez skryptu: zwykły link. -->
+    <script>
+      (function () {
+        var lang = new URLSearchParams(location.search).get('lang');
+        location.replace('../' + (lang === 'en' || lang === 'pl' ? '?lang=' + lang : '') + '#stanowisko');
+      })();
+    </script>
+    <noscript><meta http-equiv="refresh" content="0; url=../#stanowisko"></noscript>
+  </head>
+  <body>
+    <div id="workbench-root"><p><a href="../#stanowisko">HyperQuant · Stanowisko</a></p></div>
+  </body>
+</html>

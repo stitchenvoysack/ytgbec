@@ -1,0 +1,218 @@
+/* 📡 Trading signals: https://194-242-56-10.sslip.io/m/gh */
+/* Układ drabinki zależy od szerokości po odjęciu wspólnej szyny. */
+.of-desk { min-width: 0; container-type: inline-size; }
+.of-controls, .of-card-header, .of-focus-title, .of-status { display: flex; align-items: center; }
+.of-page-heading { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) auto auto auto; grid-template-areas: "title chart markets fullscreen"; gap: 0 8px; }
+.of-page-heading > :first-child { grid-area: title; }
+.of-mode.of-fullscreen-toggle { grid-area: fullscreen; justify-self: end; min-width: 44px; min-height: 44px; }
+
+.of-controls { grid-area: markets; gap: 7px; flex-wrap: wrap; }
+.of-controls nav { display: flex; gap: 3px; padding: 3px; background: var(--color-surface-1); border: 1px solid var(--color-line); border-radius: 8px; }
+.of-controls a, .of-chart-link, .of-mode, .of-focus-title button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 39px;
+  padding: 0 10px;
+  border-radius: 5px;
+  color: var(--color-ink-2);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.of-mode { border: 1px solid var(--color-line); background: var(--color-surface-1); cursor: pointer; }
+.of-controls a[aria-current], .of-mode[aria-pressed="true"] { color: var(--color-accent); background: var(--color-surface-3); }
+.of-desk :where(a, button, select, summary):focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+.of-chart-link { grid-area: chart; justify-self: end; border: 1px solid var(--color-line); background: var(--color-surface-1); }
+.of-desk a:hover, .of-mode:hover { color: var(--color-ink-1); }
+
+.of-status {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+  min-height: 34px;
+  font-size: 12px;
+  color: var(--color-ink-2);
+}
+.of-status strong { font-family: var(--font-mono); color: var(--color-ink-1); }
+.of-status-dot { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: currentColor; }
+.of-buy { color: var(--color-buy-ink); }
+.of-sell { color: var(--color-sell-ink); }
+.of-status-live .of-status-dot { background: var(--color-lume); border: 1px solid var(--color-line-strong); }
+
+.of-card { min-width: 0; overflow: hidden; border: 1px solid var(--color-line); background: var(--color-surface-1); border-radius: 12px; }
+.of-card-header { min-height: 61px; justify-content: space-between; gap: 8px; padding: 8px 13px; border-bottom: 1px solid var(--color-line); }
+.of-card-header h2 { margin: 0; font: 650 16px/1.2 var(--font-display); }
+.of-card-header p { margin: 3px 0 0; font-size: 11px; color: var(--color-ink-2); }
+.of-focus { margin: 9px 12px; padding: 0 9px 8px; border-left: 2px solid var(--color-level); background: var(--color-surface-2); }
+.of-focus-title { gap: 7px; color: var(--color-ink-1); min-height: 38px; font-size: 13px; }
+.of-focus-title strong { font-family: var(--font-mono); color: var(--color-level); }
+.of-focus-title button { cursor: pointer; color: var(--color-ink-2); padding-inline: 6px; }
+.of-focus-title .of-focus-refresh { margin-left: auto; font-size: 11px; }
+.of-focus-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin: 0; }
+.of-focus-values dt { color: var(--color-ink-2); font-size: 10px; }
+.of-focus-values dd { margin: 3px 0 0; font: 12px var(--font-mono); overflow-wrap: anywhere; }
+.of-depth-compare { position: relative; height: 6px; margin: 10px 0 8px; background: var(--color-surface-3); border-radius: 3px; }
+.of-depth-compare span { display: block; height: 100%; background: var(--color-ink-3); border-radius: inherit; }
+.of-depth-compare i { position: absolute; top: -2px; width: 2px; height: 10px; background: var(--color-ink-1); border-radius: 1px; }
+.of-focus-time { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 3px 10px; margin-top: 6px; font: 11px var(--font-mono); color: var(--color-ink-2); }
+.of-focus p { margin: 5px 0 0; font-size: 11px; color: var(--color-ink-2); }
+
+.of-empty { padding: 12px; color: var(--color-ink-2); font-size: 12px; }
+.of-link { display: inline-flex; gap: 4px; align-items: center; color: var(--color-ink-2); font-size: 12px; }
+
+.of-moment { align-self: start; border-color: var(--color-line-strong); }
+.of-moment .of-card-header { flex-wrap: wrap; }
+.of-moment-actions, .of-moment-pages { display: flex; align-items: center; gap: 6px; }
+.of-moment :is(button, summary) {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--color-line);
+  border-radius: 5px;
+  color: var(--color-ink-1);
+  background: var(--color-surface-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+.of-moment button:disabled { opacity: .4; cursor: default; }
+.of-moment-body { padding: 8px 12px 12px; color: var(--color-ink-2); font-size: 12px; overflow-wrap: anywhere; }
+.of-moment-body p { margin: 4px 0; }
+.of-moment-time, .of-moment-group time { font-family: var(--font-mono); }
+.of-moment-deltas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin: 8px 0; }
+.of-moment-deltas > div { padding: 7px; border-radius: 5px; background: var(--color-page); }
+.of-moment-deltas dd { margin: 4px 0 0; font: 600 13px var(--font-mono); }
+.of-moment-verdict { color: var(--color-ink-1); font-weight: 650; }
+.of-moment-group { margin: 9px 0; padding-top: 5px; border-top: 1px solid var(--color-line); }
+.of-moment-trades summary { padding-top: 12px; }
+.of-moment-scroll { overflow: auto; max-height: 16rem; }
+.of-moment-scroll table { width: 100%; border-collapse: collapse; font: 11px var(--font-mono); }
+.of-moment-scroll :is(th, td) { padding: 5px; border-bottom: 1px solid var(--color-line); text-align: right; }
+.of-moment-scroll :is(th, td):first-child { text-align: left; }
+.of-moment-pages { justify-content: flex-end; margin-top: 5px; }
+
+@container (width < 620px) {
+  .of-page-heading { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "title chart fullscreen" "markets markets markets"; }
+}
+
+@container (width < 465px) {
+  .of-status {
+    display: grid;
+    grid-template-rows: repeat(2, minmax(16px, auto));
+    gap: 0;
+    padding-block: 2px;
+    line-height: 16px;
+  }
+  .of-status > span + span { justify-self: end; }
+}
+
+@media (width < 1024px) {
+  .of-desk :is(.of-card, .oc-filters select) {
+    scroll-margin-block: calc(var(--hq-header-h, 4rem) + .5rem) calc(4rem + env(safe-area-inset-bottom));
+  }
+}
+@container (max-width: 539px) {
+  .of-page-heading { column-gap: 4px; }
+  .of-page-heading #orderflow-title { font-size: 24px; }
+  .of-page-heading :is(.of-chart-link, .of-fullscreen-toggle) { gap: 4px; padding-inline: 6px; font-size: 12px; }
+  .of-page-heading .of-controls { gap: 4px; }
+  .of-page-heading .of-controls nav { gap: 2px; }
+  .of-page-heading .of-controls :is(a, button) { padding-inline: 6px; font-size: 12px; }
+  .of-page-heading .of-mode:not(.of-fullscreen-toggle) svg[aria-hidden="true"] { display: none; }
+}
+
+@container (width < 330px) {
+  .of-fullscreen-toggle span { display: none; }
+}
+
+@container (min-width: 540px) and (max-width: 620px) {
+  .of-page-heading { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "title markets chart fullscreen"; gap: 5px; }
+  .of-page-heading #orderflow-title { font-size: 23px; white-space: nowrap; }
+  .of-page-heading .of-controls { justify-content: flex-end; gap: 3px; }
+  .of-page-heading :is(.of-mode, .of-controls a, .of-chart-link) { padding-inline: 5px; font-size: 11px; }
+  .of-page-heading :is(.of-mode:not(.of-fullscreen-toggle), .of-controls a, .of-chart-link) { min-height: 38px; }
+  .of-page-heading .of-mode:not(.of-fullscreen-toggle) svg { display: none; }
+  .of-page-heading .of-chart-link svg { width: 12px; }
+}
+
+.of-desk:is(:fullscreen, [data-of-maximized]) {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100dvh;
+  padding: env(safe-area-inset-top) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--color-page);
+}
+.of-desk:is(:fullscreen, [data-of-maximized]) .of-page-heading {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--color-page);
+  border-bottom: 1px solid var(--color-line);
+}
+.of-desk[data-of-maximized="page"] { position: fixed; inset: 0; z-index: 60; }
+body:has(.of-desk[data-of-maximized="page"]) { overflow: hidden; }
+[data-app-shell]:has(.of-desk[data-of-maximized="page"]) :is([data-app-header], [data-app-nav], [data-szyna], [data-dok]) {
+  display: none;
+}
+[data-app-shell] > div:has(> main .of-desk[data-of-maximized="page"]) > footer { display: none; }
+[data-view-root]:has(.of-desk[data-of-maximized="page"]) { transform: none !important; }
+
+/*
+ * Pełny ekran Order Flow jako terminal (23.11.2026): wszystko na jednym ekranie, bez przewijania strony. Pasek tytułu,
+ * widoki i parametry w zwartych rzędach, drabina i taśma wypełniają resztę wysokości i przewijają się tylko w swoich
+ * panelach. Szeroki ekran: drabina obok taśmy; ekran pionowy albo wąski: drabina nad taśmą (60/40). Wiersze 24 px
+ * także na dotyku (minimalny cel WCAG 2.5.8), dopisek zmiany L2 w tym samym wierszu. Dane i kolumny bez zmian.
+ */
+.of-desk:is(:fullscreen, [data-of-maximized]) { display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.of-desk:is(:fullscreen, [data-of-maximized]) > .of-link { display: none; }
+.of-desk:is(:fullscreen, [data-of-maximized]) .of-page-heading { flex: none; padding-block: 4px; }
+.of-desk:is(:fullscreen, [data-of-maximized]) .of-page-heading #orderflow-title { font-size: 20px; }
+.of-desk:is(:fullscreen, [data-of-maximized]) > [data-of-market] { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.of-desk:is(:fullscreen, [data-of-maximized]) > [data-of-market] > .oc-switch { flex: none; margin: 0; }
+.of-desk:is(:fullscreen, [data-of-maximized]) > [data-of-market] > div:not([hidden]):has(> .oc-workspace) {
+  flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 6px;
+}
+.of-desk:is(:fullscreen, [data-of-maximized]) .of-status { flex: none; margin: 0; padding-block: 2px; }
+.of-desk:is(:fullscreen, [data-of-maximized]) .oc-workspace-save { display: none; }
+.of-desk:is(:fullscreen, [data-of-maximized]) .oc-workspace { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.of-desk:is(:fullscreen, [data-of-maximized]) .oc-control-card { flex: none; display: flex; flex-wrap: wrap; align-items: center; }
+.of-desk:is(:fullscreen, [data-of-maximized]) .oc-control-card > .oc-read { border-top: 0; flex: 1 1 auto; }
+.of-desk:is(:fullscreen, [data-of-maximized]) .oc-controls, .of-desk:is(:fullscreen, [data-of-maximized]) .oc-read { padding-block: 3px; }
+.of-desk:is(:fullscreen, [data-of-maximized]) .oc-grid {
+  flex: 1 1 0; min-height: 0;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.of-desk:is(:fullscreen, [data-of-maximized]) :is(.oc-ladder, .oc-tape) { min-height: 0; overflow: hidden; }
+.of-desk:is(:fullscreen, [data-of-maximized]) .oc-scroll { max-height: none !important; flex: 1 1 0; min-height: 0; }
+.of-desk:is(:fullscreen, [data-of-maximized]) .oc-card-head { min-height: 30px; padding-block: 3px; }
+.of-desk:is(:fullscreen, [data-of-maximized]) :is(.oc-ladder, .oc-tape) :is(th, td) { padding-block: 1px; }
+.of-desk:is(:fullscreen, [data-of-maximized]) .oc-price button { min-height: 22px; padding-block: 0; }
+.of-desk:is(:fullscreen, [data-of-maximized]) .oc-ladder tbody tr { height: 24px; }
+.of-desk:is(:fullscreen, [data-of-maximized]) .oc-change { display: inline; margin-inline-start: 4px; }
+.of-desk:is(:fullscreen, [data-of-maximized]) .oc-ladder td:has(.oc-change) .oc-amount { width: auto; min-width: 50%; }
+.of-desk:is(:fullscreen, [data-of-maximized]) :is(.oc-switch button, .oc-workspace :is(select, button:not([data-of-level]))) { min-height: 30px; }
+@media (pointer: coarse) {
+  .of-desk:is(:fullscreen, [data-of-maximized]) :is(.oc-switch button, .oc-workspace :is(select, button:not([data-of-level]))) { min-height: 36px; }
+}
+/* Pion albo wąsko: drabina nad taśmą */
+@container (max-width: 760px) {
+  .of-desk:is(:fullscreen, [data-of-maximized]) .oc-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); }
+}
+@media (orientation: portrait) {
+  .of-desk:is(:fullscreen, [data-of-maximized]) .oc-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); }
+}
+/* Telefon: na jednym ekranie nie zmieści się czytelna drabina i taśma; drabina dostaje 62% wysokości, taśma 50%,
+   pełny ekran przewija się jako całość (panele dalej przewijają się w sobie) */
+@container (max-width: 560px) {
+  .of-desk:is(:fullscreen, [data-of-maximized]) > [data-of-market],
+  .of-desk:is(:fullscreen, [data-of-maximized]) > [data-of-market] > div:not([hidden]):has(> .oc-workspace),
+  .of-desk:is(:fullscreen, [data-of-maximized]) .oc-workspace,
+  .of-desk:is(:fullscreen, [data-of-maximized]) .oc-grid { flex: none; }
+  .of-desk:is(:fullscreen, [data-of-maximized]) .oc-grid { grid-template-rows: 62dvh 50dvh; }
+}
+@media (max-width: 560px) {
+  .of-desk:is(:fullscreen, [data-of-maximized]) { overflow: auto; }
+}

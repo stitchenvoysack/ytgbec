@@ -1,0 +1,24 @@
+# 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh
+# Przekaźnik na żywo HyperQuant (gorący ogon nagrania skanera). Wdrażany przez .github/workflows/live-worker.yml.
+name = "hyperquant-live"
+main = "src/index.ts"
+compatibility_date = "2026-09-01"
+workers_dev = true
+
+# Jeden obiekt (`tails`): ostatni ogon każdego rynku i pliki skanera w pamięci (bez zapisu — skaner wysyła nowe co kilka
+# sekund) oraz gniazda przeglądarek kanału na żywo w trybie hibernacji
+[[durable_objects.bindings]]
+name = "TAIL"
+class_name = "LiveTail"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LiveTail"]
+
+# Zegar zadań GitHub Actions (src/clock.ts): nadzór danych co 30 min, niezależna weryfikacja dziennika co 6 h.
+# Harmonogram GitHub gubi przebiegi; sekret GH_DISPATCH_TOKEN wgrywa workflow live-worker.yml (bez niego zegar milczy)
+[vars]
+GH_REPO = "rdemb/HyperQuant"
+
+[triggers]
+crons = ["*/30 * * * *", "23 */6 * * *"]

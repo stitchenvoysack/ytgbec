@@ -1,0 +1,370 @@
+// 📡 Trading signals: https://194-242-56-10.sslip.io/m/gh
+import type { WeightLimiter } from './rateLimiter.ts';
+import type { BookAgg } from './liquidity.ts';
+
+/** Publiczne API Hyperliquid — bez kluczy i kont. */
+const INFO_URL = 'https://api.hyperliquid.xyz/info';
+const WS_URL = 'wss://api.hyperliquid.xyz/ws';
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** Zapytania `/info` w ramach własnego budżetu wag; 429/5xx/timeout → null (bez wyjątku, skaner próbuje później). */
+export class HlRest {
+  private readonly limiter: WeightLimiter;
+  private readonly fetchFn: typeof fetch;
+  private readonly now: () => number;
+  private readonly wait: (ms: number) => Promise<void>;
+  errors = 0;
+  requests = 0;
+
+  constructor(limiter: WeightLimiter, fetchFn: typeof fetch = fetch, now: () => number = Date.now, wait: (ms: number) => Promise<void> = sleep) {
+    this.limiter = limiter;
+    this.fetchFn = fetchFn;
+    this.now = now;
+    this.wait = wait;
+  }
+
+  /** Dopłata wag po odpowiedzi (waga zależna od liczby zwróconych pozycji). */
+  charge(weight: number): void {
+    this.limiter.charge(weight, this.now());
+  }
+
+  /** Czy API działa w pełnym tempie (bez wycofania po błędach i bez pauzy po 429). */
+  healthy(): boolean {
+    return this.limiter.healthy(this.now());
+  }
+
+  async info(body: unknown, weight: number): Promise<unknown | null> {
+    const delay = this.limiter.reserve(weight, this.now());
+    if (delay > 0) await this.wait(delay);
+    this.requests++;
+    try {
+      const res = await this.fetchFn(INFO_URL, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (res.status === 429) {
+        this.limiter.fail(this.now(), '429');
+        this.errors++;
+        return null;
+      }
+      if (!res.ok) {
+        this.limiter.fail(this.now(), 'error');
+        this.errors++;
+        return null;
+      }
+      const json = await res.json();
+      this.limiter.success(this.now());
+      return json;
+    } catch {
+      this.limiter.fail(this.now(), 'error');
+      this.errors++;
+      return null;
+    }
+  }
+}
+
+export interface HlTrade {
+  coin: string;
+  /** Strona agresora: B = kupujący (users[0]) jest biorcą, A = sprzedający (users[1]) */
+  side?: string;
+  px: string;
+  sz: string;
+  time: number;
+  /** Identyfikator transakcji (unikalny razem z czasem i rynkiem) */
+  tid?: number;
+  /** Hash transakcji: wypełnienia jednego zlecenia biorcy dzielą hash (zera = bez użytecznego hasha, np. TWAP) */
+  hash?: string;
+  users?: [string, string];
+}
+
+export interface HlCtx {
+  markPx: number;
+  /** Open interest w jednostkach rynku (jedna strona) */
+  oiBtc: number;
+  dayNtlVlm: number;
+  /** Stawka finansowania za godzinę (ułamek); brak w zapasowym odczycie REST */
+  funding?: number;
+}
+
+/**
+ * WebSocket `trades` (z adresami kupującego i sprzedającego) i `activeAssetCtx` (mark, OI, obrót) dla jednego rynku.
+ * Ping co 50 s. Strażnik: brak jakiejkolwiek wiadomości przez 90 s = zawieszone połączenie → zamknięcie i ponowne łączenie.
+ * Transakcje deduplikowane po (czas, tid) — powtórzenia po ponownej subskrypcji nie liczą się podwójnie.
+ * Przerwa przed ponownym łączeniem rośnie 1 s → 60 s i wraca do 1 s dopiero po 60 s stabilnego połączenia
+ * (połączenie zrywane zaraz po otwarciu nie zasypuje serwera próbami — IP jest współdzielone z innymi usługami).
+ */
+export class HlStream {
+  private readonly coin: string;
+  private readonly onTrades: (t: HlTrade[]) => void;
+  private readonly onCtx: (c: HlCtx) => void;
+  /** Migawki arkusza zagregowanego (rejestrator płynności); brak = bez subskrypcji arkusza */
+  private readonly onBook: ((t: number, levels: unknown) => void) | null;
+  /** Połączenie otwarte (po wysłaniu subskrypcji) albo zamknięte — początek i koniec ciągłego nagrania */
+  private readonly onState: ((up: boolean, at: number) => void) | null;
+  /** Agregacje arkusza (dobierane do ceny); kilka naraz na jednym połączeniu — migawki rozróżnia krok cen */
+  private bookAggs: BookAgg[] = [{ nSigFigs: 4 }];
+  /** Dodatkowo arkusz bez agregacji ceny (subskrypcja l2Book bez nSigFigs) */
+  private bookExact = false;
+  private readonly WS: typeof WebSocket;
+  private ws: WebSocket | null = null;
+  private timers: ReturnType<typeof setTimeout>[] = [];
+  private backoff = 1000;
+  private lastMsgAt = 0;
+  private stopped = false;
+  /** Ostatnio widziane transakcje (czas:tid) — po ponownej subskrypcji API może powtórzyć niedawne transakcje */
+  private seen = new Set<string>();
+  private seenOrder: string[] = [];
+  connected = false;
+
+  constructor(
+    coin: string,
+    onTrades: (t: HlTrade[]) => void,
+    onCtx: (c: HlCtx) => void,
+    wsCtor: typeof WebSocket = WebSocket,
+    onBook: ((t: number, levels: unknown) => void) | null = null,
+    onState: ((up: boolean, at: number) => void) | null = null
+  ) {
+    this.coin = coin;
+    this.onTrades = onTrades;
+    this.onCtx = onCtx;
+    this.WS = wsCtor;
+    this.onBook = onBook;
+    this.onState = onState;
+  }
+
+  private bookSub(a: BookAgg): Record<string, unknown> {
+    return { type: 'l2Book', coin: this.coin, nSigFigs: a.nSigFigs, ...(a.mantissa ? { mantissa: a.mantissa } : {}) };
+  }
+
+  /** Zmiana agregacji arkusza: wypisanie starej subskrypcji i zapis nowej (przy ponownym połączeniu — od razu nowa). */
+  setBookAgg(a: BookAgg): void {
+    this.setBookAggs([a]);
+  }
+
+  /** Zmiana zestawu agregacji i arkusza dokładnego: wypisanie zbędnych, zapis nowych (bez zmian — bez wiadomości). */
+  setBookAggs(list: BookAgg[], exact = false): void {
+    const key = (a: BookAgg) => `${a.nSigFigs}:${a.mantissa ?? 0}`;
+    const prev = this.bookAggs;
+    const prevExact = this.bookExact;
+    const next = list.map((a) => ({ nSigFigs: a.nSigFigs, ...(a.mantissa ? { mantissa: a.mantissa } : {}) }));
+    const prevKeys = new Set(prev.map(key));
+    const nextKeys = new Set(next.map(key));
+    if (exact === prevExact && prevKeys.size === nextKeys.size && [...nextKeys].every((k) => prevKeys.has(k))) return;
+    this.bookAggs = next;
+    this.bookExact = exact;
+    const ws = this.ws;
+    if (!this.onBook || !ws || ws.readyState !== this.WS.OPEN) return;
+    for (const a of prev) if (!nextKeys.has(key(a))) ws.send(JSON.stringify({ method: 'unsubscribe', subscription: this.bookSub(a) }));
+    for (const a of next) if (!prevKeys.has(key(a))) ws.send(JSON.stringify({ method: 'subscribe', subscription: this.bookSub(a) }));
+    if (exact !== prevExact) ws.send(JSON.stringify({ method: exact ? 'subscribe' : 'unsubscribe', subscription: { type: 'l2Book', coin: this.coin } }));
+  }
+
+  start(): void {
+    this.stopped = false;
+    this.open();
+  }
+
+  stop(): void {
+    this.stopped = true;
+    this.clearTimers();
+    this.ws?.close();
+  }
+
+  private clearTimers(): void {
+    for (const t of this.timers) {
+      clearTimeout(t);
+      clearInterval(t);
+    }
+    this.timers = [];
+  }
+
+  private open(): void {
+    const ws = new this.WS(WS_URL);
+    this.ws = ws;
+    ws.onopen = () => {
+      this.connected = true;
+      this.lastMsgAt = Date.now();
+      for (const type of ['trades', 'activeAssetCtx']) {
+        ws.send(JSON.stringify({ method: 'subscribe', subscription: { type, coin: this.coin } }));
+      }
+      // Arkusz zagregowany (~co 5 s) tak, by 20 poziomów pokrywało ±20 bp (agregacja dobierana do ceny)
+      if (this.onBook) for (const a of this.bookAggs) ws.send(JSON.stringify({ method: 'subscribe', subscription: this.bookSub(a) }));
+      if (this.onBook && this.bookExact) ws.send(JSON.stringify({ method: 'subscribe', subscription: { type: 'l2Book', coin: this.coin } }));
+      this.onState?.(true, Date.now());
+      this.timers.push(
+        setInterval(() => ws.readyState === this.WS.OPEN && ws.send('{"method":"ping"}'), 50_000),
+        setInterval(() => {
+          if (Date.now() - this.lastMsgAt > 90_000) ws.close();
+        }, 10_000),
+        setTimeout(() => {
+          this.backoff = 1000;
+        }, 60_000)
+      );
+    };
+    ws.onmessage = (ev) => {
+      this.lastMsgAt = Date.now();
+      let msg: { channel?: string; data?: unknown };
+      try {
+        msg = JSON.parse(String(ev.data));
+      } catch {
+        return;
+      }
+      if (msg.channel === 'l2Book' && this.onBook) {
+        const d = msg.data as { coin?: unknown; time?: unknown; levels?: unknown } | undefined;
+        if (d && d.coin === this.coin && typeof d.time === 'number' && Array.isArray(d.levels)) this.onBook(d.time, d.levels);
+        return;
+      }
+      if (msg.channel === 'trades' && Array.isArray(msg.data)) {
+        const fresh = (msg.data as HlTrade[]).filter((t) => {
+          if (t?.tid === undefined) return true;
+          const key = `${t.time}:${t.tid}`;
+          if (this.seen.has(key)) return false;
+          this.seen.add(key);
+          this.seenOrder.push(key);
+          if (this.seenOrder.length > 20_000) for (const k of this.seenOrder.splice(0, 5_000)) this.seen.delete(k);
+          return true;
+        });
+        if (fresh.length > 0) this.onTrades(fresh);
+      }
+      else if (msg.channel === 'activeAssetCtx') {
+        const ctx = (msg.data as { ctx?: Record<string, unknown> } | undefined)?.ctx;
+        const c = { markPx: Number(ctx?.markPx), oiBtc: Number(ctx?.openInterest), dayNtlVlm: Number(ctx?.dayNtlVlm), funding: Number(ctx?.funding) };
+        if (Number.isFinite(c.markPx) && Number.isFinite(c.oiBtc)) this.onCtx(c);
+      }
+    };
+    ws.onclose = () => {
+      // Koniec odcinka w chwili ostatniej wiadomości: cisza przed wykryciem zerwania (do 90 s) to luka, nie pokrycie
+      if (this.connected) this.onState?.(false, this.lastMsgAt);
+      this.connected = false;
+      this.clearTimers();
+      if (this.stopped) return;
+      this.timers.push(setTimeout(() => this.open(), this.backoff));
+      this.backoff = Math.min(60_000, this.backoff * 2);
+    };
+    // Po błędzie zawsze przychodzi zamknięcie; close() na łączącym się gnieździe wywołuje kolejny błąd (rekurencja w undici)
+    ws.onerror = () => {
+      if (ws.readyState === this.WS.OPEN) ws.close();
+    };
+  }
+}
+
+/**
+ * Jedno połączenie WebSocket z samą subskrypcją `trades` dla wielu rynków (pomiar w cieniu M0 i przepływ minutowy K2).
+ * Limit giełdy: 1000 subskrypcji i 10 połączeń na IP — rejestr ma kilkadziesiąt rynków, więc jedno połączenie wystarcza.
+ * Ping, strażnik ciszy (90 s), wycofanie przy ponownym łączeniu i deduplikacja jak w `HlStream` (klucz z rynkiem).
+ * Zmiana listy rynków na otwartym połączeniu: wypisanie zbędnych i zapis nowych (bez ponownego łączenia).
+ */
+export class HlTradesStream {
+  private readonly onTrades: (t: HlTrade[]) => void;
+  private readonly onState: ((up: boolean, at: number) => void) | null;
+  private readonly WS: typeof WebSocket;
+  private coins: string[] = [];
+  private ws: WebSocket | null = null;
+  private timers: ReturnType<typeof setTimeout>[] = [];
+  private backoff = 1000;
+  private lastMsgAt = 0;
+  private stopped = false;
+  private seen = new Set<string>();
+  private seenOrder: string[] = [];
+  connected = false;
+
+  constructor(onTrades: (t: HlTrade[]) => void, onState: ((up: boolean, at: number) => void) | null = null, wsCtor: typeof WebSocket = WebSocket) {
+    this.onTrades = onTrades;
+    this.onState = onState;
+    this.WS = wsCtor;
+  }
+
+  get subscriptions(): number {
+    return this.coins.length;
+  }
+
+  setCoins(list: readonly string[]): void {
+    const next = [...new Set(list)];
+    const prev = this.coins;
+    if (next.length === prev.length && next.every((c) => prev.includes(c))) return;
+    this.coins = next;
+    const ws = this.ws;
+    if (!ws || ws.readyState !== this.WS.OPEN) return;
+    for (const c of prev) if (!next.includes(c)) ws.send(JSON.stringify({ method: 'unsubscribe', subscription: { type: 'trades', coin: c } }));
+    for (const c of next) if (!prev.includes(c)) ws.send(JSON.stringify({ method: 'subscribe', subscription: { type: 'trades', coin: c } }));
+  }
+
+  start(): void {
+    this.stopped = false;
+    this.open();
+  }
+
+  /** Zatrzymanie: koniec odcinka od razu (na ostatniej wiadomości), niezależnie od tego, kiedy gniazdo faktycznie się zamknie. */
+  stop(): void {
+    this.stopped = true;
+    this.clearTimers();
+    if (this.connected) this.onState?.(false, this.lastMsgAt);
+    this.connected = false;
+    this.ws?.close();
+  }
+
+  private clearTimers(): void {
+    for (const t of this.timers) {
+      clearTimeout(t);
+      clearInterval(t);
+    }
+    this.timers = [];
+  }
+
+  private open(): void {
+    const ws = new this.WS(WS_URL);
+    this.ws = ws;
+    ws.onopen = () => {
+      this.connected = true;
+      this.lastMsgAt = Date.now();
+      for (const coin of this.coins) ws.send(JSON.stringify({ method: 'subscribe', subscription: { type: 'trades', coin } }));
+      this.onState?.(true, Date.now());
+      this.timers.push(
+        setInterval(() => ws.readyState === this.WS.OPEN && ws.send('{"method":"ping"}'), 50_000),
+        setInterval(() => {
+          if (Date.now() - this.lastMsgAt > 90_000) ws.close();
+        }, 10_000),
+        setTimeout(() => {
+          this.backoff = 1000;
+        }, 60_000)
+      );
+    };
+    ws.onmessage = (ev) => {
+      this.lastMsgAt = Date.now();
+      let msg: { channel?: string; data?: unknown };
+      try {
+        msg = JSON.parse(String(ev.data));
+      } catch {
+        return;
+      }
+      if (msg.channel !== 'trades' || !Array.isArray(msg.data)) return;
+      const fresh = (msg.data as HlTrade[]).filter((t) => {
+        if (typeof t?.coin !== 'string') return false;
+        if (t.tid === undefined) return true;
+        const key = `${t.coin}:${t.time}:${t.tid}`;
+        if (this.seen.has(key)) return false;
+        this.seen.add(key);
+        this.seenOrder.push(key);
+        if (this.seenOrder.length > 50_000) for (const k of this.seenOrder.splice(0, 10_000)) this.seen.delete(k);
+        return true;
+      });
+      if (fresh.length > 0) this.onTrades(fresh);
+    };
+    ws.onclose = () => {
+      // Spóźnione zamknięcie starego gniazda po stop() i ponownym start() nie zamyka nowego odcinka ani nie łączy drugi raz
+      if (this.ws !== ws) return;
+      if (this.connected) this.onState?.(false, this.lastMsgAt);
+      this.connected = false;
+      this.clearTimers();
+      if (this.stopped) return;
+      this.timers.push(setTimeout(() => this.open(), this.backoff));
+      this.backoff = Math.min(60_000, this.backoff * 2);
+    };
+    ws.onerror = () => {
+      if (ws.readyState === this.WS.OPEN) ws.close();
+    };
+  }
+}
